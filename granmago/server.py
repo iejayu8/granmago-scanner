@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.6"
+VERSION = "1.8.7"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -2175,6 +2175,24 @@ def score_market(pair, c4, c_d, c_w, threshold):
 _GRANMAGO_BARS = {}
 
 
+# Blofin weekly candles open on Monday 00:00 UTC; the Unix epoch was a Thursday.
+WEEK_OPEN_OFFSET_MS = 4 * 86400 * 1000
+
+
+def _last_close_missing(closed, bar_ms, now_ms, offset_ms=0):
+    """1.8.7: True while the candle that closed at the last boundary is not in
+    `closed` yet (Blofin leaves it out or serves it provisional, confirm "0",
+    for a few seconds after the boundary). Only inside CANDLE_CLOSE_GRACE_SECONDS:
+    later a gap is fetch_candles' business, as before."""
+    boundary = (now_ms - offset_ms) // bar_ms * bar_ms + offset_ms
+    if now_ms - boundary > CANDLE_CLOSE_GRACE_SECONDS * 1000:
+        return False
+    try:
+        return not closed or int(closed[-1]["ts"]) < boundary - bar_ms
+    except (TypeError, ValueError, KeyError):
+        return True
+
+
 def _attach_granmago(row, c4, c_d, c_w):
     """Latest course signal, if the just-closed bar is an entry. None otherwise."""
     if strategy_mode() != "granmago" or not row:
@@ -2183,6 +2201,16 @@ def _attach_granmago(row, c4, c_d, c_w):
     closed_4h = granmago_strategy.drop_forming(c4, granmago_strategy.H4_MS, now_ms)
     closed_d = granmago_strategy.drop_forming(c_d, granmago_strategy.DAY_MS, now_ms)
     closed_w = granmago_strategy.drop_forming(c_w, granmago_strategy.WEEK_MS, now_ms)
+    # 1.8.7: right after a boundary one series can still miss its just-closed
+    # candle while another already has it (00:00 UTC: 4H confirmed, 1D still
+    # provisional). The signal would then use a 4H close with yesterday's daily
+    # trend and pivots (or present the previous 4H bar as "just closed"). Wait
+    # for the next scan (90 s) instead.
+    pending = [name for name, closed, bar_ms, offset in (
+        ("4H", closed_4h, granmago_strategy.H4_MS, 0),
+        ("1D", closed_d, granmago_strategy.DAY_MS, 0),
+        ("1W", closed_w, granmago_strategy.WEEK_MS, WEEK_OPEN_OFFSET_MS))
+        if _last_close_missing(closed, bar_ms, now_ms, offset)]
     signals, bars = granmago_strategy.find_signals(
         closed_4h,
         closed_d,
@@ -2197,6 +2225,10 @@ def _attach_granmago(row, c4, c_d, c_w):
     if row.get("pair"):
         with LOCK:
             _GRANMAGO_BARS[row["pair"]] = bars
+    if pending:
+        log.info("%s: señal Gran Mago aplazada al próximo escaneo, vela %s recién cerrada aún sin publicar/confirmar en Blofin",
+                 row.get("pair"), "/".join(pending))
+        return row
     if signals and bars:
         latest = signals[-1]
         # Only the bar that just closed. An older signal is not chased.
