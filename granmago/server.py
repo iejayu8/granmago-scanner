@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.6"
+VERSION = "1.8.8"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -3190,7 +3190,13 @@ def init_market_regime(data_dir=None):
 
 
 def _regime_mode():
+    """Mode label of the regime/signal log. 1.8.8: with trading blocked
+    (trading_mode() == "blocked": demo without keys, or live) the label is the
+    configured TRADING_MODE, not "paper": a manual scan of a blocked demo add-on
+    used to write its rows into the paper series and show the paper regime."""
     mode = trading_mode()
+    if mode == "blocked":
+        mode = TRADING_CONFIG.mode if TRADING_CONFIG else (os.environ.get("TRADING_MODE") or "paper").strip().lower()
     return "real" if mode == "live" else mode if mode in ("paper", "demo") else "paper"
 
 
