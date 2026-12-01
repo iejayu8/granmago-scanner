@@ -81,6 +81,22 @@ def num(value, default=None):
     return out if math.isfinite(out) else default
 
 
+def _dict_rows(data, path, what):
+    """1.8.8: Blofin list answers (positions, TPSL, pending orders) as a list of
+    dicts. A missing/empty `data` is an empty list, as before. Any other shape
+    (an object, a string, an item that is not an object) is unreadable: raise
+    BlofinError so callers treat it as a failed read (reconcile -> unsafe),
+    never as an empty list or an AttributeError that skips the safety checks."""
+    if data is None or data == []:
+        return []
+    if not isinstance(data, list):
+        raise BlofinError("parse", "%s: respuesta no es lista (%s)" % (what, type(data).__name__), path)
+    for row in data:
+        if not isinstance(row, dict):
+            raise BlofinError("parse", "%s ilegible: %s" % (what, repr(row)[:100]), path)
+    return data
+
+
 class AmbiguousResult(RuntimeError):
     """The request may or may not have reached Blofin (timeout, reset, 5xx)."""
 
@@ -492,8 +508,11 @@ class DemoTrader:
                     return False
                 mode = self.client.request("GET", "/api/v1/account/position-mode") or {}
                 if mode.get("positionMode") != "net_mode":
-                    positions = self.client.request("GET", "/api/v1/account/positions") or []
-                    if any(num(p.get("positions"), 1.0) != 0 for p in positions if isinstance(p, dict)):  # unreadable = assume open
+                    # 1.8.8: a non-list answer or an unreadable item raises (cuenta_no_preparada),
+                    # it is never "no positions" before switching the position mode.
+                    positions = _dict_rows(self.client.request("GET", "/api/v1/account/positions"),
+                                           "/api/v1/account/positions", "posición")
+                    if any(num(p.get("positions"), 1.0) != 0 for p in positions):  # unreadable size = assume open
                         self.mark_unsafe("position_mode_no_net_con_posiciones")
                         return False
                     self.client.request("POST", "/api/v1/account/set-position-mode",
@@ -696,9 +715,14 @@ class DemoTrader:
         return None
 
     def active_tpsl(self, inst_id=None):
-        data = self.client.request("GET", "/api/v1/trade/orders-tpsl-pending", params={"instId": inst_id}) or []
+        path = "/api/v1/trade/orders-tpsl-pending"
+        data = _dict_rows(self.client.request("GET", path, params={"instId": inst_id}), path, "TPSL")
         # "effective" means the trigger already fired: it no longer protects.
         return [t for t in data if t.get("state") in ("live", None)]
+
+    def pending_orders(self):
+        path = "/api/v1/trade/orders-pending"
+        return _dict_rows(self.client.request("GET", path), path, "orden pendiente")
 
     def ensure_protection(self, pair, side, sl, tp, cid_base, attempts=3, spacing=0.5):
         """SL must exist on the exchange. Returns tpslId ('attached' if attached), or None after closing.
@@ -777,8 +801,14 @@ class DemoTrader:
             except (AmbiguousResult, RateLimited) as exc:
                 self.last_close[pair] = "ambiguous"
                 self.alert("Cierre %s ambiguo (%s): verifico posiciones." % (pair, exc))
-            remaining = self.position(pair)
-            done = remaining is None
+            try:
+                done = self.position(pair) is None
+            except (BlofinError, AmbiguousResult, RateLimited) as exc:
+                # 1.8.8: positions unreadable after the close: unknown, never "closed".
+                self.intents.append({"clientOrderId": cid, "status": "unknown"})
+                self.alert("Cierre %s enviado; posiciones ilegibles (%s): se verifica en la conciliación." % (pair, exc),
+                           "error")
+                return False
             self.intents.append({"clientOrderId": cid, "status": "done" if done else "unknown"})
             if done:
                 self.cancel_tpsl(pair)
@@ -787,11 +817,11 @@ class DemoTrader:
             return done
 
     def positions(self):
-        data = self.client.request("GET", "/api/v1/account/positions") or []
+        # 1.8.8: an answer that is not a list of objects is unreadable, never "no positions".
+        data = _dict_rows(self.client.request("GET", "/api/v1/account/positions"), "/api/v1/account/positions",
+                          "posición")
         out = {}
-        for p in data if isinstance(data, list) else []:
-            if not isinstance(p, dict):
-                continue
+        for p in data:
             size = num(p.get("positions"))
             if not p.get("instId") or (size is None and p.get("positions") not in (None, "")):
                 # A position we cannot read is never treated as "no position".
@@ -883,7 +913,7 @@ class DemoTrader:
             try:
                 ex = self.positions()
                 tpsl = self.active_tpsl()
-                pending = self.client.request("GET", "/api/v1/trade/orders-pending") or []
+                pending = self.pending_orders()
             except (BlofinError, AmbiguousResult, RateLimited) as exc:
                 report["ok"] = False
                 report["error"] = str(exc)

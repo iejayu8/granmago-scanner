@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.8
+
+Pasada de calidad del 01/12/2026. (1.8.7 es la rama `fix/1.8.7-qa-20261129`, pendiente de PR; esta rama sale de `main` 1.8.6.)
+
+- **Respuestas de Blofin mal formadas en las listas privadas ya no se saltan la conciliación.** Si `GET /api/v1/trade/orders-tpsl-pending` o `GET /api/v1/trade/orders-pending` respondían `code "0"` con `data` que no era una lista de objetos (un objeto, `null` dentro de la lista, un texto), `DemoTrader.reconcile` lanzaba `AttributeError`: no había informe ni `reconciliacion_fallida`, el trader seguía en estado seguro (`safe: true`, `ok: true` en `/api/health`) y abría entradas mientras la comprobación de SL en el exchange no se hacía nunca. Solo quedaba un traceback en el log.
+  - `GET /api/v1/account/positions` con un objeto en vez de lista se leía como «sin posiciones»: cada posición local salía como `missingOnExchange`, `close_position` daba la posición por cerrada y `prepare_account` podía cambiar el modo de posición con posiciones abiertas. Un elemento ilegible de la lista se ignoraba (en `prepare_account`, contra su propio comentario «ilegible = abierta»).
+  - Ahora esas tres respuestas pasan por `_dict_rows`: `data` vacío o ausente sigue siendo lista vacía; cualquier otra forma es `BlofinError("parse")`. La conciliación queda `ok: false` con `reconciliacion_fallida` (sin entradas nuevas hasta una conciliación buena, que la limpia), `prepare_account` falla con `cuenta_no_preparada`, `ensure_protection` aplica su cierre de seguridad y `close_position` devuelve «no cerrada» con alerta en vez de «cerrada».
+- **Régimen y `signal_events` con el modo configurado cuando el trading está bloqueado.** Con `trading_mode: demo` sin claves (o `live`), `trading_mode()` es `blocked` y el registro etiquetaba las filas como `paper`: un escaneo manual de un complemento demo bloqueado escribía en la serie paper y el panel mostraba el régimen paper. Ahora la etiqueta es el modo configurado (`demo`, o `real` para `live`, como ya preveía el código). Solo registro.
+- Tests: `tests/test_qa_188.py` (10 tests).
+
 ## 1.8.6
 
 Pasada de calidad del 25/11/2026.
