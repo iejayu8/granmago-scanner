@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.9
+
+Pasada de calidad del 29/11/2026, reaplicada sobre 1.8.8 (la rama `fix/1.8.7-qa-20261129` salía de 1.8.6 y no llegó a main).
+
+- **La señal Gran Mago ya no se calcula con una serie a la que le falta la vela recién cerrada.** Justo después de un cierre, Blofin deja fuera la vela que acaba de cerrar o la sirve provisional (`confirm = "0"`, que 1.8.6 descarta) durante unos segundos. Cada serie (4H, 1D, 1W) es una petición distinta, así que a las 00:00 UTC el escaneo podía tener el cierre 4H confirmado y la serie diaria sin el día de ayer: la señal usaba la tendencia y los pivotes diarios de anteayer.
+  - Con velas reales de Blofin (GET público del 29/11): BNB-USDT el 24/10 a las 00:00 UTC no tiene señal con los datos completos, pero sin el día recién cerrado salía un SHORT B (entrada espuria). BCH-USDT el 06/11 tiene un SHORT A que sin ese día desaparecía. En 624 cierres diarios de 16 pares, 2 cambiaban de señal.
+  - Con la vela 4H recién cerrada provisional o ausente, la barra anterior (de hace 4 h) pasaba por «recién cerrada» y su señal se volvía a ofrecer.
+  - Ahora, en los `CANDLE_CLOSE_GRACE_SECONDS` (180 s) tras un cierre de 4H, 1D o 1W (la semana de Blofin abre el lunes 00:00 UTC), si esa vela recién cerrada aún no está publicada y confirmada, la señal se aplaza al escaneo siguiente (90 s). No se pierde: se evalúa con los datos completos. Pasado ese margen, todo funciona como antes.
+- Tests: `tests/test_qa_187.py` (6 tests) con dos fixtures de velas reales de Blofin.
+
 ## 1.8.8
 
 Pasada de calidad del 01/12/2026. (1.8.7 es la rama `fix/1.8.7-qa-20261129`, pendiente de PR; esta rama sale de `main` 1.8.6.)
