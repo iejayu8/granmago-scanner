@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.9"
+VERSION = "1.8.10"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -4213,6 +4213,18 @@ def trading_cycle(force_reconcile=False):
     now = time.monotonic()
     if force_reconcile or now - _LAST_RECONCILE >= RECONCILE_SECONDS:
         _LAST_RECONCILE = now
+        if not getattr(TRADER, "account_ready", True):
+            # 1.8.10: prepare_account ran only at startup. A transient Blofin
+            # error (5xx, timeout, malformed answer) at boot left the account
+            # "not prepared" (no entries) until a manual restart. Retry it
+            # here (RECONCILE_SECONDS); success clears cuenta_no_preparada.
+            try:
+                if TRADER.prepare_account():
+                    with LOCK:
+                        add_log("Cuenta DEMO preparada en Blofin (reintento tras fallo al arrancar).")
+            except Exception as exc:
+                log.exception("prepare_account")
+                TRADER.mark_unsafe("cuenta_no_preparada: %s" % type(exc).__name__)
         with LOCK:
             book = _exchange_book()
         report = TRADER.reconcile(book)
@@ -4586,7 +4598,11 @@ def main():
              cfg["dir"], cfg["timeout"], cfg["minutes"] or "-")
     threading.Thread(target=fiscal_export_loop, name="granmago-fiscal-export", daemon=True).start()
     if TRADER is not None:
-        start_trading()
+        try:
+            start_trading()
+        except Exception as exc:  # 1.8.10: the add-on (panel, API, monitor) must start anyway
+            log.exception("arranque demo")
+            TRADER.mark_unsafe("arranque_trading: %s" % type(exc).__name__)
         threading.Thread(target=_supervised("granmago-trading", trading_loop), name="granmago-trading",
                          daemon=True).start()
     with LOCK:

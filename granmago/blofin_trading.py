@@ -97,6 +97,18 @@ def _dict_rows(data, path, what):
     return data
 
 
+def _dict_answer(data, path, what):
+    """1.8.10: Blofin object answers (query-apikey, position-mode, order-detail)
+    as a dict. A missing `data` is an empty dict; any other shape (a list, a
+    string) raises BlofinError("parse"), never an AttributeError that escapes
+    the callers' error handling (at startup it stopped the whole add-on)."""
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise BlofinError("parse", "%s: respuesta no es objeto (%s)" % (what, type(data).__name__), path)
+    return data
+
+
 class AmbiguousResult(RuntimeError):
     """The request may or may not have reached Blofin (timeout, reset, 5xx)."""
 
@@ -496,8 +508,14 @@ class DemoTrader:
         """Key info, clock, net_mode and isolated margin. Fail closed."""
         with self._lock:
             try:
-                info = self.client.request("GET", "/api/v1/user/query-apikey") or {}
-                self.key_info = {"readOnly": info.get("readOnly"), "ips": list(info.get("ips") or [])}
+                # 1.8.10: an answer that is not an object (or ips not a list) is
+                # cuenta_no_preparada, not an exception that stops the add-on.
+                path = "/api/v1/user/query-apikey"
+                info = _dict_answer(self.client.request("GET", path), path, "API key")
+                ips = info.get("ips")
+                if ips not in (None, "") and not isinstance(ips, list):
+                    raise BlofinError("parse", "API key: ips ilegible (%s)" % type(ips).__name__, path)
+                self.key_info = {"readOnly": info.get("readOnly"), "ips": list(ips or [])}
                 if str(info.get("readOnly")) == "1":
                     self.mark_unsafe("api_key_solo_lectura")
                     return False
@@ -506,7 +524,8 @@ class DemoTrader:
                 if self.client.server_skew is not None and abs(self.client.server_skew) > CLOCK_MAX_SKEW_SECONDS:
                     self.mark_unsafe("reloj_desfasado_%ss" % self.client.server_skew)
                     return False
-                mode = self.client.request("GET", "/api/v1/account/position-mode") or {}
+                path = "/api/v1/account/position-mode"
+                mode = _dict_answer(self.client.request("GET", path), path, "modo de posición")
                 if mode.get("positionMode") != "net_mode":
                     # 1.8.8: a non-list answer or an unreadable item raises (cuenta_no_preparada),
                     # it is never "no positions" before switching the position mode.
@@ -591,12 +610,15 @@ class DemoTrader:
     # --------------------------------------------------------------- orders
     def order_detail(self, inst_id, cid=None, order_id=None):
         try:
-            return self.client.request("GET", "/api/v1/trade/order-detail",
+            data = self.client.request("GET", "/api/v1/trade/order-detail",
                                        params={"instId": inst_id, "orderId": order_id, "clientOrderId": cid})
         except BlofinError as exc:
             if exc.code in ("404", "102067", "102068") or "not exist" in exc.msg.lower() or "not found" in exc.msg.lower():
                 return None
             raise
+        # 1.8.10: docs: `data` is one object. Anything else is unreadable
+        # (BlofinError "parse"): never an AttributeError in the callers.
+        return None if data is None else _dict_answer(data, "/api/v1/trade/order-detail", "orden")
 
     def _lookup_after_ambiguity(self, inst_id, cid, attempts=4, spacing=1.0):
         """Never resend. Ask for the order by clientOrderId a few times."""
