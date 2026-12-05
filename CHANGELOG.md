@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.10
+
+Pasada de calidad del 05/12/2026.
+
+- **Una respuesta mal formada de Blofin al arrancar ya no tumba el complemento.** `GET /api/v1/user/query-apikey` y `GET /api/v1/account/position-mode` (en la documentación, `data` es un objeto) con `code "0"` y `data` que no era un objeto (una lista, un texto), o `ips` que no era una lista, hacían que `DemoTrader.prepare_account` lanzara `AttributeError`/`TypeError` en vez de quedar en `cuenta_no_preparada`. Lo mismo pasaba con `GET /api/v1/trade/order-detail` en `resolve_pending_intents`. Las dos se ejecutan en `start_trading()`, que `main()` llamaba sin protección: el proceso terminaba antes de servir el panel y la API, el monitor de posiciones abiertas no arrancaba y el supervisor lo reiniciaba en bucle.
+  - Ahora esas respuestas pasan por `_dict_answer`: si `data` falta, sigue siendo vacío; cualquier otra forma es `BlofinError("parse")`. `prepare_account` queda en `cuenta_no_preparada` (sin entradas y sin cambiar el modo de posición), `order_detail` falla con `parse` y una intención de entrada sin confirmar queda en `intenciones_sin_resolver`.
+  - `main()` protege `start_trading()`: un error inesperado deja el trading en estado seguro (`arranque_trading: <tipo>`) y el complemento arranca igualmente.
+- **`prepare_account` se reintenta si falló al arrancar.** Solo se ejecutaba al arrancar, así que un error transitorio de Blofin en ese momento (5xx, timeout, respuesta mal formada) dejaba la cuenta DEMO «no preparada» y sin entradas hasta reiniciar a mano. Ahora el ciclo de trading lo reintenta en cada conciliación (60 s) mientras la cuenta no esté preparada. Si sale bien, se borra `cuenta_no_preparada`. Los demás motivos de estado seguro no cambian.
+- Tests: `tests/test_qa_1810.py` (7 tests).
+
 ## 1.8.9
 
 Pasada de calidad del 29/11/2026, reaplicada sobre 1.8.8 (la rama `fix/1.8.7-qa-20261129` salía de 1.8.6 y no llegó a main).
