@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.11
+
+Pasada de calidad del 09/12/2026.
+
+- **El reintento de `prepare_account` (1.8.10) ahora desbloquea de verdad la cuenta DEMO.** Al salir bien solo se borraba `cuenta_no_preparada`; los otros motivos que pone el propio `prepare_account` se quedaban para siempre y el trading seguía bloqueado (health en rojo) hasta reiniciar a mano:
+  - `reloj_desfasado_<s>s`: además, mientras el reloj estaba desfasado, cada reintento (cada 60 s) añadía un motivo NUEVO con el valor del desfase y una alerta de error nueva: la lista de motivos crecía sin límite (unos 1440 al día). Ahora hay un único motivo (se actualiza el valor, sin alerta repetida) y se borra cuando el reloj vuelve a estar bien.
+  - `api_key_solo_lectura` (permisos de la clave corregidos en Blofin) y `position_mode_no_net_con_posiciones` (posiciones cerradas y modo `net_mode` aplicado): se borran cuando `prepare_account` sale bien.
+  - Los demás motivos (`intenciones_sin_resolver`, `arranque_trading`, discrepancias de conciliación…) no cambian.
+- Tests: `tests/test_qa_1811.py` (5 tests).
+
 ## 1.8.10
 
 Pasada de calidad del 05/12/2026.
