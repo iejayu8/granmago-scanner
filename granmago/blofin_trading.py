@@ -50,6 +50,8 @@ TRADE_WINDOW_MAX = 25          # documented limit is 30 / 10 s per user
 ORDER_TIMEOUT = (3.0, 6.0)     # connect, read
 QUERY_TIMEOUT = (3.0, 5.0)
 CLOCK_MAX_SKEW_SECONDS = 5.0
+# Unsafe reasons set by DemoTrader.prepare_account(); a successful (re)try clears them.
+PREPARE_ACCOUNT_REASONS = ("cuenta_", "reloj_desfasado_", "api_key_solo_lectura", "position_mode_no_net_con_posiciones")
 LIVE_BLOCKED_MESSAGE = (
     "trading_mode=live (dinero real) está BLOQUEADO en esta versión. Solo se permiten paper y demo "
     "(Blofin Demo Trading). Cambia trading_mode a paper o demo.")
@@ -522,7 +524,15 @@ class DemoTrader:
                 if not info.get("ips"):
                     self.alert("La API key no está restringida por IP (recomendado restringirla).")
                 if self.client.server_skew is not None and abs(self.client.server_skew) > CLOCK_MAX_SKEW_SECONDS:
-                    self.mark_unsafe("reloj_desfasado_%ss" % self.client.server_skew)
+                    # 1.8.11: one reason (and one alert) while the clock is off. The
+                    # retry every reconcile used to append a new reason per skew value.
+                    reason = "reloj_desfasado_%ss" % self.client.server_skew
+                    others = [r for r in self.unsafe_reasons if not r.startswith("reloj_desfasado_")]
+                    if len(others) < len(self.unsafe_reasons):  # already alerted: update the value only
+                        self.unsafe_reasons = others + [reason]
+                        self.safe = False
+                    else:
+                        self.mark_unsafe(reason)
                     return False
                 path = "/api/v1/account/position-mode"
                 mode = _dict_answer(self.client.request("GET", path), path, "modo de posición")
@@ -538,7 +548,10 @@ class DemoTrader:
                                         body={"positionMode": "net_mode"})
                 self.client.request("POST", "/api/v1/account/set-margin-mode", body={"marginMode": "isolated"})
                 self.account_ready = True
-                self.clear_unsafe("cuenta_")
+                # 1.8.11: every reason prepare_account sets itself goes once it passes
+                # (clock fine again, key can trade, positions closed and net_mode set).
+                for prefix in PREPARE_ACCOUNT_REASONS:
+                    self.clear_unsafe(prefix)
                 return True
             except (BlofinError, AmbiguousResult, RateLimited) as exc:
                 self.mark_unsafe("cuenta_no_preparada: %s" % exc)
