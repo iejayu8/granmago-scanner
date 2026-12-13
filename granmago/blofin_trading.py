@@ -305,7 +305,11 @@ def requests_transport():
         try:
             resp = session.request(method, url, headers=headers, data=data, timeout=timeout,
                                    allow_redirects=False)
-        except (requests.Timeout, requests.ConnectionError) as exc:
+        except requests.RequestException as exc:
+            # 1.8.12: any transport failure, not only Timeout/ConnectionError. A body cut
+            # mid-read (ChunkedEncodingError "IncompleteRead", ContentDecodingError) comes
+            # after Blofin got the request: an order may exist. It escaped as a raw
+            # exception, so no clientOrderId lookup and no reconciliacion_fallida.
             raise AmbiguousResult("%s %s" % (type(exc).__name__, url.split("?")[0])) from None
         if resp.status_code in (500, 502, 503, 504):
             raise AmbiguousResult("HTTP %s" % resp.status_code)
