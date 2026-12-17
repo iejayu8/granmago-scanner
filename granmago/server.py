@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.12"
+VERSION = "1.8.13"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -4418,8 +4418,13 @@ def api_start():
     if TRADING_ERROR:
         return jsonify({"ok": False, "error": "trading_bloqueado", "detail": TRADING_ERROR}), 409
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        body = {}
     with LOCK:
-        _apply_settings_locked(body)
+        if TRADER is None:
+            # 1.8.13: in demo risk and leverage come only from the add-on options
+            # (/api/settings answers 409); Start used to apply the panel's values.
+            _apply_settings_locked(body)
         if TRADER is None and not STATE["history"] and not _positions() and body.get("initialBalance"):
             try:
                 bal = float(body["initialBalance"])
@@ -4476,16 +4481,26 @@ def api_reset():
 
 
 def _apply_settings_locked(body):
+    """Paper only (callers check TRADER is None). 1.8.13: the panel echoes the
+    current values back with every Start/Reset; a value equal to the current
+    setting (e.g. an add-on option outside the panel range, leverage 10 or
+    risk 0.25 %) is left as is instead of being clamped, and an invalid value
+    (0, negative, NaN, Infinity: the panel sent leverage 0 when the option had
+    no entry in its selector) is ignored instead of becoming leverage 1."""
     settings = STATE["settings"]
     if "riskPct" in body:
         try:
-            settings["riskPct"] = min(5.0, max(0.5, float(body["riskPct"])))
-        except (TypeError, ValueError):
+            risk = float(body["riskPct"])
+            if math.isfinite(risk) and risk > 0 and risk != _num_or_none(settings.get("riskPct")):
+                settings["riskPct"] = min(5.0, max(0.5, risk))
+        except (TypeError, ValueError, OverflowError):
             pass
     if "leverage" in body:
         try:
-            settings["leverage"] = min(10, max(1, int(body["leverage"])))
-        except (TypeError, ValueError):
+            lev = float(body["leverage"])
+            if math.isfinite(lev) and lev >= 1 and int(lev) != _leverage():
+                settings["leverage"] = min(10, max(1, int(lev)))
+        except (TypeError, ValueError, OverflowError):
             pass
 
 
@@ -4495,6 +4510,8 @@ def api_settings():
     if TRADER is not None:
         return jsonify({"ok": False, "error": "ajustes_solo_por_opciones_en_demo"}), 409
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        body = {}
     with LOCK:
         _apply_settings_locked(body)
         save_state()
