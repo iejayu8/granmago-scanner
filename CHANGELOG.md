@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.13
+
+Pasada de calidad del 17/12/2026. Incluye 1.8.12 (PR #34).
+
+- **En DEMO, «Iniciar» ya no cambia el riesgo ni el apalancamiento.** En demo ambos salen solo de las opciones del complemento (`/api/settings` responde 409 y el panel desactiva los dos campos), pero `POST /api/start` aplicaba el `riskPct` y el `leverage` del cuerpo, y el panel los envía en cada Iniciar. Así el tamaño de las entradas DEMO (riesgo) y el margen nocional (apalancamiento) cambiaban hasta el siguiente reinicio, mientras Blofin seguía con el apalancamiento de las opciones. Reproducido contra el servidor con la Blofin falsa: `{"riskPct":5,"leverage":0}` dejaba riesgo 5 % y 1x en demo.
+- **Un apalancamiento o riesgo de las opciones fuera del rango del panel ya no se pisa al pulsar Iniciar/Reset.** Con `leverage` 4 o 10 (las opciones admiten hasta 50) el selector del panel (1/2/3/5) quedaba vacío y el panel enviaba `leverage: 0`, que el servidor convertía en 1x; un `risk_pct` de 0,25 % se subía a 0,5 % en cada Iniciar. Ahora el selector añade el valor de las opciones, el panel no envía campos vacíos o no válidos, y el servidor deja igual un valor que coincide con el actual e ignora 0, negativos, NaN e Infinity (`leverage: Infinity` respondía 500).
+- Tests: `tests/test_qa_1813.py` (4 tests).
+
 ## 1.8.12
 
 Pasada de calidad del 13/12/2026.

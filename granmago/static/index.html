@@ -356,7 +356,17 @@ function render(s) {
 
   if (!formDirty && s.settings) {
     $("riskPct").value = s.settings.riskPct;
-    $("leverage").value = String(s.settings.leverage);
+    // 1.8.13: an add-on option outside the selector (e.g. leverage 4 or 10)
+    // left the <select> empty and Start/Reset sent leverage 0 (-> 1x).
+    const lev = String(s.settings.leverage);
+    if (lev && Number.isFinite(+lev) && +lev >= 1
+        && ![...$("leverage").options].some((o) => o.value === lev)) {
+      const opt = document.createElement("option");
+      opt.value = lev;
+      opt.textContent = lev + "x";
+      $("leverage").appendChild(opt);
+    }
+    $("leverage").value = lev;
     if (s.initialBalance != null) $("initBalance").value = s.initialBalance;
   }
 
@@ -485,11 +495,13 @@ async function refresh() {
 }
 
 function payload() {
-  return {
-    riskPct: +$("riskPct").value,
-    leverage: +$("leverage").value,
-    initialBalance: +$("initBalance").value
-  };
+  // 1.8.13: never send an empty/invalid field as 0 (the server ignores it).
+  const out = {};
+  for (const [key, id] of [["riskPct", "riskPct"], ["leverage", "leverage"], ["initialBalance", "initBalance"]]) {
+    const raw = $(id).value;
+    if (raw !== "" && Number.isFinite(+raw) && +raw > 0) out[key] = +raw;
+  }
+  return out;
 }
 
 async function post(path, body) {
