@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.12
+
+Pasada de calidad del 13/12/2026.
+
+- **Una respuesta privada de Blofin cortada a mitad de lectura ya es «ambigua», no una excepción suelta.** `requests_transport()` solo convertía `Timeout` y `ConnectionError` en `AmbiguousResult`. Si la conexión se cortaba mientras se leía el cuerpo (`requests` lanza `ChunkedEncodingError` «Connection broken: IncompleteRead», reproducido con un socket local) o fallaba la descompresión (`ContentDecodingError`), la excepción salía tal cual:
+  - `POST /api/v1/trade/order`: Blofin ya tenía la orden, pero `open_position` no la buscaba por `clientOrderId`; la intención quedaba `pending`, el servidor marcaba `error_entrada` y la posición real (con su SL/TP en el exchange) no entraba en el libro local.
+  - `GET /api/v1/account/positions` (y el resto de lecturas) en `reconcile()`: sin informe ni `reconciliacion_fallida`; el trader seguía en estado seguro mientras la conciliación (comprobación del SL en el exchange) abortaba en cada ciclo.
+  - Ahora cualquier `requests.RequestException` es `AmbiguousResult`: la entrada se consulta por `clientOrderId` sin reenviarse y la conciliación queda `ok: false` con `reconciliacion_fallida`.
+- **`arranque_trading` ya no bloquea las entradas para siempre.** Si `start_trading()` fallaba al arrancar, `main()` marcaba `arranque_trading: <tipo>` (1.8.10) y nada lo borraba: aunque el reintento de `prepare_account` saliera bien, el trading DEMO seguía bloqueado hasta reiniciar a mano. Ahora el ciclo de trading (en cada conciliación) rehace el paso de arranque que se saltó (`resolve_pending_intents`) y borra `arranque_trading`; la conciliación de ese mismo ciclo revisa el libro. Una entrada pendiente con fill real sigue bloqueando con su propio motivo (`intenciones_sin_resolver`).
+- Tests: `tests/test_qa_1812.py` (5 tests).
+
 ## 1.8.11
 
 Pasada de calidad del 09/12/2026.

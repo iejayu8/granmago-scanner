@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.11"
+VERSION = "1.8.12"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -4003,6 +4003,16 @@ def start_trading():
     trading_cycle(force_reconcile=True)
 
 
+def start_trading_guarded():
+    """main(): start_trading() that never stops the add-on (1.8.10). An unexpected
+    error leaves arranque_trading; trading_cycle retries the skipped steps (1.8.12)."""
+    try:
+        start_trading()
+    except Exception as exc:  # the add-on (panel, API, monitor) must start anyway
+        log.exception("arranque demo")
+        TRADER.mark_unsafe("arranque_trading: %s" % type(exc).__name__)
+
+
 def _exchange_book():
     return [{"pair": p["pair"], "side": p["side"], "contracts": p.get("contracts")}
             for p in _positions() if isinstance(p, dict) and p.get("exchange")]
@@ -4225,6 +4235,19 @@ def trading_cycle(force_reconcile=False):
             except Exception as exc:
                 log.exception("prepare_account")
                 TRADER.mark_unsafe("cuenta_no_preparada: %s" % type(exc).__name__)
+        if any(str(r).startswith("arranque_trading") for r in TRADER.unsafe_reasons):
+            # 1.8.12: main() marks arranque_trading when start_trading() raised, and
+            # nothing ever cleared it: entries stayed blocked until a manual restart,
+            # even after prepare_account succeeded on the retry above. Redo the
+            # startup step that was skipped (pending entry intents); the reconcile
+            # below checks the book. resolve_pending_intents marks its own reason.
+            try:
+                TRADER.resolve_pending_intents()
+                TRADER.clear_unsafe("arranque_trading")
+                with LOCK:
+                    add_log("Arranque DEMO completado en el ciclo de trading (reintento tras error al arrancar).")
+            except Exception:
+                log.exception("arranque demo (reintento)")
         with LOCK:
             book = _exchange_book()
         report = TRADER.reconcile(book)
@@ -4598,11 +4621,7 @@ def main():
              cfg["dir"], cfg["timeout"], cfg["minutes"] or "-")
     threading.Thread(target=fiscal_export_loop, name="granmago-fiscal-export", daemon=True).start()
     if TRADER is not None:
-        try:
-            start_trading()
-        except Exception as exc:  # 1.8.10: the add-on (panel, API, monitor) must start anyway
-            log.exception("arranque demo")
-            TRADER.mark_unsafe("arranque_trading: %s" % type(exc).__name__)
+        start_trading_guarded()
         threading.Thread(target=_supervised("granmago-trading", trading_loop), name="granmago-trading",
                          daemon=True).start()
     with LOCK:
