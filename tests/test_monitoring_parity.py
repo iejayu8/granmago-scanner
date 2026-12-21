@@ -62,7 +62,8 @@ MONITORING_150 = {
 }
 # 1.8.5 (weekly optimisation 23/11/2026, approved by Xavi): hold 24 bars and
 # stop pad 0.2 %. Everything else stays as in 1.5.0.
-MONITORING_185 = dict(MONITORING_150, granmagoMaxHoldBars=24, granmagoStopPadPct=0.2)
+# 1.8.15: minRR 1.0 (walk-forward 2024–2026, 21/12/2026).
+MONITORING_185 = dict(MONITORING_150, granmagoMaxHoldBars=24, granmagoStopPadPct=0.2, granmagoMinRr=1.0)
 
 HOSTILE_ENV = {
     "STRATEGY": "scanner",
