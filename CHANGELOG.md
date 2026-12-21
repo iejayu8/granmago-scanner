@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.14
+
+Pasada de calidad del 21/12/2026.
+
+- **Un cuerpo JSON que no es un objeto ya no da error 500.** `POST /api/reset` con `[1]` (o cualquier lista, número o cadena) respondía 500 (`AttributeError`), igual que `/api/kill_switch` con una lista que contenía `"enabled"` y `/api/close_position`. Ahora todos los POST con cuerpo lo tratan como vacío, como ya hacían `/api/start` y `/api/settings`: `/api/reset` usa el balance por defecto y `/api/kill_switch` / `/api/close_position` responden 400 (`falta_enabled` / `falta_par`).
+- **`true`/`false` ya no cuentan como números.** `/api/start`, `/api/settings` y `/api/reset` aceptaban booleanos JSON en `initialBalance`, `riskPct` y `leverage` (`float(True) == 1.0`: `true` dejaba el balance en 1 USDT o el apalancamiento en 1x). Ahora responden 400 `valor_no_numerico` con el campo, sin cambiar nada. Números y cadenas numéricas, como envía el panel, se siguen aceptando.
+- Tests: `tests/test_qa_1814.py` (2 tests).
+
 ## 1.8.13
 
 Pasada de calidad del 17/12/2026. Incluye 1.8.12 (PR #34).

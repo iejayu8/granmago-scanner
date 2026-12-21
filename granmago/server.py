@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.13"
+VERSION = "1.8.14"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -4412,14 +4412,37 @@ def api_state():
     return jsonify(_finite(public_state()))
 
 
+def _json_object():
+    """1.8.14: the JSON body as a dict; any other JSON (list, number, string,
+    null) or an invalid body counts as empty, the convention /api/start and
+    /api/settings already followed (a list made /api/reset answer 500)."""
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
+NUMERIC_BODY_FIELDS = ("initialBalance", "riskPct", "leverage")
+
+
+def _bool_number_error(body):
+    """1.8.14: JSON true/false is not a number (float(True) == 1.0 set the
+    balance to 1 USDT or the leverage to 1x). Numbers and numeric strings, as
+    the panel sends them, are still accepted. Returns a 400 response or None."""
+    for key in NUMERIC_BODY_FIELDS:
+        if isinstance(body.get(key), bool):
+            return jsonify({"ok": False, "error": "valor_no_numerico", "field": key,
+                            "detail": "%s debe ser un número, no true/false" % key}), 400
+    return None
+
+
 @app.route("/api/start", methods=["POST"])
 @control
 def api_start():
     if TRADING_ERROR:
         return jsonify({"ok": False, "error": "trading_bloqueado", "detail": TRADING_ERROR}), 409
-    body = request.get_json(silent=True) or {}
-    if not isinstance(body, dict):
-        body = {}
+    body = _json_object()
+    bad = _bool_number_error(body)
+    if bad:
+        return bad
     with LOCK:
         if TRADER is None:
             # 1.8.13: in demo risk and leverage come only from the add-on options
@@ -4457,7 +4480,10 @@ def api_stop():
 def api_reset():
     if TRADER is not None:
         return jsonify({"ok": False, "error": "reset_desactivado_en_demo"}), 409
-    body = request.get_json(silent=True) or {}
+    body = _json_object()
+    bad = _bool_number_error(body)
+    if bad:
+        return bad
     with LOCK:
         try:
             bal = float(body.get("initialBalance") or STATE["settings"].get("initialHint") or os.environ.get("INITIAL_BALANCE") or 10000)
@@ -4509,9 +4535,10 @@ def _apply_settings_locked(body):
 def api_settings():
     if TRADER is not None:
         return jsonify({"ok": False, "error": "ajustes_solo_por_opciones_en_demo"}), 409
-    body = request.get_json(silent=True) or {}
-    if not isinstance(body, dict):
-        body = {}
+    body = _json_object()
+    bad = _bool_number_error(body)
+    if bad:
+        return bad
     with LOCK:
         _apply_settings_locked(body)
         save_state()
@@ -4538,7 +4565,7 @@ def api_close_position():
     if not _closing.acquire(blocking=False):
         return jsonify({"ok": False, "error": "ocupado"}), 409
     try:
-        body = request.get_json(silent=True) or {}
+        body = _json_object()
         pair = body.get("pair")
         if not isinstance(pair, str) or not pair.strip():
             return jsonify({"ok": False, "error": "falta_par"}), 400
@@ -4622,7 +4649,7 @@ def kill_switch(enabled, close_all=False):
 @app.route("/api/kill_switch", methods=["POST"])
 @control
 def api_kill_switch():
-    body = request.get_json(silent=True) or {}
+    body = _json_object()
     if "enabled" not in body:
         return jsonify({"ok": False, "error": "falta_enabled"}), 400
     return jsonify(dict(ok=True, **kill_switch(_as_bool(body.get("enabled"), False),
