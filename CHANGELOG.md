@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15
+
+- **minRR de la estrategia Gran Mago: de 0 a 1,0** (`granmagoMinRr` en `FIXED_BEHAVIOUR`), pedido por Xavi el 21/12/2026. Las entradas cuyo objetivo no alcanza 1R se descartan.
+  - Motivo: walk-forward 2024–2026 (21/12/2026). Con minRR 1,0: +104 % y DD máx. 8,6 %; con el valor anterior (0): +17,7 % y DD 27,4 %. IC95 % del R medio [+0,18, +0,54]; unas 6 operaciones al mes.
+  - No cambia nada más: margen de stop 0,2 %, salida a 24 velas, salida por momentum activada, breakeven y filtro de régimen desactivados; riesgo, máx. posiciones y apalancamiento igual.
+  - `granmago_min_rr` sigue sin ser una opción del complemento (run.sh la quita); el valor fijo se reaplica en cada arranque.
+- Tests: `tests/test_qa_185.py`, `tests/test_monitoring_parity.py` y las comprobaciones de versión fijan 1,0; `tests/test_qa_187.py` fija minRR 0 (prueba la frontera de velas, no el minRR).
+
 ## 1.8.14
 
 Pasada de calidad del 21/12/2026.

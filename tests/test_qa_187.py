@@ -44,6 +44,8 @@ class CrossTimeframeBoundaryTest(unittest.TestCase):
     def setUp(self):
         base.BlofinOnlyTest.setUp(self)
         server.STATE["settings"]["strategy"] = "granmago"
+        # 1.8.15: minRR 1.0 is the default now; these fixtures check the candle boundary, not minRR.
+        server.STATE["settings"]["granmagoMinRr"] = 0.0
 
     def scan(self, fx, at_s=5, drop=(), provisional=()):
         """analyze_pair at boundary + at_s with Blofin's raw rows. drop/provisional:
