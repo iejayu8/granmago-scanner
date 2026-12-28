@@ -32,6 +32,9 @@ SCHEMA_KEYS = {
     "blofin_api_passphrase",
     "control_token",
     "kill_switch",
+    "granmago_min_rr",
+    "granmago_max_stop_pct",
+    "granmago_momentum_exit",
     "fiscal_export_dir",
     "fiscal_export_minutes",
     "fiscal_export_timeout_seconds",
@@ -60,10 +63,8 @@ OBSOLETE_KEYS = {
     "strategy",
     "granmago_variant",
     "granmago_max_adds",
-    "granmago_momentum_exit",
     "granmago_max_hold_bars",
     "granmago_breakeven_r",
-    "granmago_min_rr",
     "granmago_stop_pad_pct",
     "granmago_style",
     "granmago_setups",
@@ -189,7 +190,7 @@ class ImageCopyTest(unittest.TestCase):
                 """
                 import server
                 import granmago_strategy
-                assert server.VERSION == "1.8.15"
+                assert server.VERSION == "1.8.16"
                 assert server.strategy_mode() == "granmago"
                 assert server.granmago_style() == "sweep"
                 """
@@ -209,7 +210,7 @@ class ImageCopyTest(unittest.TestCase):
 class OptionsSurfaceTest(unittest.TestCase):
     def test_schema_translations_and_run_script_list_the_same_options(self):
         config = (ADDON / "config.yaml").read_text(encoding="utf-8")
-        self.assertIn('version: "1.8.15"', config)
+        self.assertIn('version: "1.8.16"', config)
         self.assertEqual(set(_block_keys(config, "options")), SCHEMA_KEYS)
         self.assertEqual(set(_block_keys(config, "schema")), SCHEMA_KEYS)
         options_text = config.split("schema:", 1)[0]

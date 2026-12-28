@@ -38,6 +38,15 @@ configuration:
   kill_switch:
     name: Kill switch
     description: When on, the bot opens no new positions. Open positions keep their SL/TP. To also close them use the kill switch button or POST /api/kill_switch with closeAll.
+  granmago_min_rr:
+    name: minRR
+    description: Minimum reward/risk ratio of an entry. Signals below it are discarded. 0 to 3. Default 0.75. Applied when the add-on restarts.
+  granmago_max_stop_pct:
+    name: Maximum stop (fraction of price)
+    description: Maximum stop distance from the entry price, as a fraction (0.06 = 6%). Signals with a farther stop are discarded. 0.01 to 0.15. Default 0.06. Applied when the add-on restarts.
+  granmago_momentum_exit:
+    name: Momentum exhaustion exit
+    description: When on, closes the position when momentum is exhausted. Default on. Applied when the add-on restarts.
   fiscal_export_dir:
     name: Fiscal export folder
     description: Where the fiscal journal is copied (consistent sqlite + CSV + manifest.json). It is always built locally first (/share/granmago-fiscal, or /data/granmago-fiscal-staging if /share is not writable) and the finished files are then copied to the destination. Default /share/granmago-fiscal. For the NAS use a folder that already exists on it, e.g. /share/nas_ugreen/granmago-fiscal; if it is missing (NAS unmounted) the add-on only warns and never creates it locally. Keys and tokens are never exported.

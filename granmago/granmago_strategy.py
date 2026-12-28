@@ -122,7 +122,7 @@ ADX_PERIOD = 14
 ATR_PERIOD = 14
 STOP_ATR_MULT = 0.5
 DEFAULT_STOP_PAD_PCT = 0.2
-MAX_STOP_PCT = 0.08
+MAX_STOP_PCT = 0.08  # research default; the add-on passes its granmago_max_stop_pct option (1.8.16, default 0.06)
 TP_INSIDE = 0.001
 WICK_LOOKBACK = 50
 WICK_MULT = 2.0
@@ -580,8 +580,8 @@ def _gap_filled(gap, confirm, index, side):
     return False
 
 
-def _stop_price(extreme, price, atr, pad_pct, confirm, index, side):
-    """Price stop beyond the swept extreme. None when it would exceed 8%.
+def _stop_price(extreme, price, atr, pad_pct, confirm, index, side, max_stop_pct=MAX_STOP_PCT):
+    """Price stop beyond the swept extreme. None when it would exceed max_stop_pct (fraction of price).
 
     The pad is max(0.5 × 4H ATR, pad% of price). It only moves further out:
     an unfilled imbalance or a big wick that still straddles the pad pushes
@@ -622,7 +622,7 @@ def _stop_price(extreme, price, atr, pad_pct, confirm, index, side):
             if near < stop < far:
                 stop = far
     dist = (price - stop) if side == "long" else (stop - price)
-    if dist <= 0 or price <= 0 or dist > price * MAX_STOP_PCT:
+    if dist <= 0 or price <= 0 or dist > price * max_stop_pct:
         return None
     return stop
 
@@ -735,12 +735,12 @@ def _indicators_ok(index, side, k_series, hist, adx):
     return True
 
 
-def _pack_signal(spec, side, setup, confirm, index, extreme, level, c4, atr_s, k_series, hist, adx, daily, min_rr, pad_pct):
+def _pack_signal(spec, side, setup, confirm, index, extreme, level, c4, atr_s, k_series, hist, adx, daily, min_rr, pad_pct, max_stop_pct=MAX_STOP_PCT):
     bar = confirm[index]
     price = float(bar["c"])
     close_ms = int(bar["ts"]) + spec["confirm_ms"]
     atr = _atr_asof(c4, atr_s, close_ms)
-    stop = _stop_price(extreme, price, atr, pad_pct, confirm, index, side)
+    stop = _stop_price(extreme, price, atr, pad_pct, confirm, index, side, max_stop_pct)
     target = _target_price(daily, side, price)
     if not _reward_ok(price, stop, target, side, min_rr):
         return None
@@ -889,7 +889,7 @@ def _keep_setups(signals, setups):
     return signals
 
 
-def _find_sweep(c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, setups):
+def _find_sweep(c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, setups, max_stop_pct=MAX_STOP_PCT):
     """Setup A from a recent swing or the previous day, confirmed and not chased.
 
     `weekly` is accepted so the call matches `find_signals`. Sweep mode does
@@ -975,7 +975,7 @@ def _find_sweep(c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, setup
                         if trend == side and (not filters or crossed) and setups != "pullback":
                             signal = _pack_signal(
                                 spec, side, "A", confirm, i, extreme, armed, c4, atr_s,
-                                k_series, hist, adx, daily, min_rr, stop_pad_pct,
+                                k_series, hist, adx, daily, min_rr, stop_pad_pct, max_stop_pct,
                             )
                             if signal is not None:
                                 signal["style"] = "sweep"
@@ -1001,7 +1001,7 @@ def _find_sweep(c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, setup
             b_extreme, b_level = pullback
             signal = _pack_signal(
                 spec, side, "B", confirm, i, b_extreme, b_level, c4, atr_s,
-                k_series, hist, adx, daily, min_rr, stop_pad_pct,
+                k_series, hist, adx, daily, min_rr, stop_pad_pct, max_stop_pct,
             )
             if signal is None:
                 continue
@@ -1023,7 +1023,7 @@ def _find_sweep(c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, setup
     return kept, bars
 
 
-def find_signals(c4, daily, weekly, variant="a", min_rr=0.0, stop_pad_pct=DEFAULT_STOP_PAD_PCT, filters=True, style="strict", setups="both"):
+def find_signals(c4, daily, weekly, variant="a", min_rr=0.0, stop_pad_pct=DEFAULT_STOP_PAD_PCT, filters=True, style="strict", setups="both", max_stop_pct=MAX_STOP_PCT):
     """Every confirmation-bar signal in the series, oldest first.
 
     Candles must already be closed. A pivot, an EMA state and an indicator
@@ -1040,6 +1040,7 @@ def find_signals(c4, daily, weekly, variant="a", min_rr=0.0, stop_pad_pct=DEFAUL
     if _style_name(style) == "sweep":
         return _find_sweep(
             c4, daily, weekly, variant, min_rr, stop_pad_pct, filters, _setups_name(setups),
+            max_stop_pct,
         )
     spec = variant_spec(variant)
     c4 = list(c4 or [])
@@ -1133,7 +1134,7 @@ def find_signals(c4, daily, weekly, variant="a", min_rr=0.0, stop_pad_pct=DEFAUL
                 if trend == side and filters_ok:
                     signal = _pack_signal(
                         spec, side, "A", confirm, i, extreme, level, c4, atr_s,
-                        k_series, hist, adx, daily, min_rr, stop_pad_pct,
+                        k_series, hist, adx, daily, min_rr, stop_pad_pct, max_stop_pct,
                     )
                     if signal is not None:
                         signals.append(signal)
@@ -1155,7 +1156,7 @@ def find_signals(c4, daily, weekly, variant="a", min_rr=0.0, stop_pad_pct=DEFAUL
             b_extreme, b_level = pullback
             signal = _pack_signal(
                 spec, side, "B", confirm, i, b_extreme, b_level, c4, atr_s,
-                k_series, hist, adx, daily, min_rr, stop_pad_pct,
+                k_series, hist, adx, daily, min_rr, stop_pad_pct, max_stop_pct,
             )
             if signal is not None:
                 signals.append(signal)

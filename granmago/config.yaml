@@ -1,5 +1,5 @@
 name: GranMago Scanner
-version: "1.8.15"
+version: "1.8.16"
 slug: granmago
 description: Scanner GranMago. Paper por defecto; demo de Blofin opcional (modo real bloqueado). El bot corre en el servidor aunque cierres la página.
 url: https://github.com/iejayu8/granmago-scanner
@@ -34,6 +34,9 @@ options:
   blofin_api_passphrase: ""
   control_token: ""
   kill_switch: false
+  granmago_min_rr: 0.75
+  granmago_max_stop_pct: 0.06
+  granmago_momentum_exit: true
   fiscal_export_dir: /share/granmago-fiscal
   fiscal_export_minutes: 15
   fiscal_export_timeout_seconds: 60
@@ -80,6 +83,9 @@ schema:
   blofin_api_passphrase: password?
   control_token: password?
   kill_switch: bool
+  granmago_min_rr: "float(0,3)"
+  granmago_max_stop_pct: "float(0.01,0.15)"
+  granmago_momentum_exit: bool
   fiscal_export_dir: str?
   fiscal_export_minutes: int(0,1440)
   fiscal_export_timeout_seconds: int(5,600)

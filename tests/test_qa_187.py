@@ -17,6 +17,7 @@ A provisional/missing 4H close also turned the previous bar (4 h old) into the
 CANDLE_CLOSE_GRACE_SECONDS after the boundary.
 """
 import gzip
+import os
 import json
 import sys
 import unittest
@@ -44,8 +45,18 @@ class CrossTimeframeBoundaryTest(unittest.TestCase):
     def setUp(self):
         base.BlofinOnlyTest.setUp(self)
         server.STATE["settings"]["strategy"] = "granmago"
-        # 1.8.15: minRR 1.0 is the default now; these fixtures check the candle boundary, not minRR.
-        server.STATE["settings"]["granmagoMinRr"] = 0.0
+        # 1.8.16: minRR is the add-on option granmago_min_rr; these fixtures check the candle
+        # boundary, not minRR, so the option is set to 0 through the runtime options path.
+        self._saved_min_rr = os.environ.get("GRANMAGO_MIN_RR")
+        os.environ["GRANMAGO_MIN_RR"] = "0"
+        server._apply_runtime_options(server.STATE["settings"])
+
+    def tearDown(self):
+        if self._saved_min_rr is None:
+            os.environ.pop("GRANMAGO_MIN_RR", None)
+        else:
+            os.environ["GRANMAGO_MIN_RR"] = self._saved_min_rr
+        base.BlofinOnlyTest.tearDown(self)
 
     def scan(self, fx, at_s=5, drop=(), provisional=()):
         """analyze_pair at boundary + at_s with Blofin's raw rows. drop/provisional:

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.16
+
+Pedido por Xavi: «pasa estos parametros a la configuracion. No quiero tener que hacer mas actualizaciones de codigo para cambio de parametros.»
+
+- **Tres parámetros de la estrategia vuelven a ser opciones del complemento** (pestaña Configuración), aplicados en cada arranque:
+  - `granmago_min_rr`: relación mínima beneficio/riesgo. Por defecto **0,75**, rango 0–3.
+  - `granmago_max_stop_pct`: distancia máxima del stop como fracción del precio. Por defecto **0,06** (6 %), rango 0,01–0,15. Antes era fijo en 0,08 dentro de la estrategia; las llamadas de investigación sin el parámetro siguen usando 0,08.
+  - `granmago_momentum_exit`: salida por agotamiento. Por defecto **activada**.
+- `granmagoMinRr` y `granmagoMomentumExit` salen de `FIXED_BEHAVIOUR`. El stop máximo se pasa como parámetro a `find_signals` (sin variable global mutable).
+- **Cambio de comportamiento por defecto:** el minRR efectivo pasa de 1,0 (1.8.15) a 0,75, elegido por Xavi tras una validación de 3 años: +131 % frente a +111 %, DD 7,6 % frente a 8,6 %. El stop máximo por defecto pasa de 8 % a 6 %, así que se descartan señales con stop entre el 6 % y el 8 %.
+- Validación: un número fuera de rango se ajusta al límite y un valor no numérico usa el defecto; ambos casos dejan un aviso en el log.
+- Migración: run.sh ya no borra `granmago_min_rr` ni `granmago_momentum_exit` como obsoletas. Desde 1.5.1 esas claves se borraban en cada arranque, así que al actualizar el Supervisor escribe los nuevos valores por defecto. El resto de claves `granmago_*` siguen siendo obsoletas y fijas.
+- Tests: `tests/test_qa_1816.py` (6 tests); tests de versión y de opciones actualizados; `test_qa_187.py` fija minRR 0 mediante la opción.
+
 ## 1.8.15
 
 - **minRR de la estrategia Gran Mago: de 0 a 1,0** (`granmagoMinRr` en `FIXED_BEHAVIOUR`), pedido por Xavi el 21/12/2026. Las entradas cuyo objetivo no alcanza 1R se descartan.

@@ -12,6 +12,7 @@ import json
 import shutil
 import sys
 import tempfile
+import re
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -31,7 +32,8 @@ class Defaults185Test(unittest.TestCase):
     def test_pinned_values(self):
         fb = server.FIXED_BEHAVIOUR
         self.assertEqual((fb["granmagoMaxHoldBars"], fb["granmagoStopPadPct"]), (24, 0.2))
-        self.assertEqual((fb["granmagoMomentumExit"], fb["granmagoMinRr"]), (True, 1.0))  # 1.8.15: minRR 1.0
+        self.assertNotIn("granmagoMomentumExit", fb)  # 1.8.16: add-on option
+        self.assertNotIn("granmagoMinRr", fb)  # 1.8.16: add-on option
         self.assertEqual(g.DEFAULT_STOP_PAD_PCT, 0.2)
         s = server.default_state()["settings"]
         self.assertEqual((s["granmagoMaxHoldBars"], s["granmagoStopPadPct"]), (24, 0.2))
@@ -48,8 +50,10 @@ class Defaults185Test(unittest.TestCase):
 
     def test_not_an_addon_option(self):
         cfg = (ADDON / "config.yaml").read_text(encoding="utf-8")
-        self.assertNotIn("granmago_", cfg)  # Supervisor's options.json cannot hold them
-        self.assertIn('version: "1.8.15"', cfg)
+        # 1.8.16: minRR, max stop and momentum exit are add-on options again; the rest stay fixed.
+        found = set(re.findall(r"(?m)^  (granmago_[a-z_]+):", cfg))
+        self.assertEqual(found, {"granmago_min_rr", "granmago_max_stop_pct", "granmago_momentum_exit"})
+        self.assertIn('version: "1.8.16"', cfg)
         run = (ADDON / "run.sh").read_text(encoding="utf-8")
         for key in ("granmago_max_hold_bars", "granmago_stop_pad_pct"):
             self.assertIn("  %s\n" % key, run)  # obsolete list: removed, never exported
@@ -87,7 +91,8 @@ class ExistingInstallTest(unittest.TestCase):
                             "granmagoMinRr": 0.0, "riskPct": 1, "maxPositions": 3})
         s = loaded["settings"]
         self.assertEqual((s["granmagoMaxHoldBars"], s["granmagoStopPadPct"]), (24, 0.2))
-        self.assertEqual((s["granmagoMomentumExit"], s["granmagoMinRr"]), (True, 1.0))
+        # 1.8.16: without the option exported, a saved minRR is kept (clamped to 0–3).
+        self.assertEqual((s["granmagoMomentumExit"], s["granmagoMinRr"]), (True, 0.0))
         self.assertEqual((s["riskPct"], s["maxPositions"]), (1.0, 3))
 
     def test_demo_fixture_from_1_7_0(self):
@@ -130,7 +135,7 @@ class NewEntriesTest(unittest.TestCase):
                 patch.object(server, "fetch_candles", lambda *a, **k: [dict(ts=i * 14400000, o=1, h=1, l=1, c=1)
                                                                       for i in range(300)]):
             server.analyze_pair("BTC-USDT", 100)
-        self.assertEqual((seen.get("stop_pad_pct"), seen.get("min_rr")), (0.2, 1.0))
+        self.assertEqual((seen.get("stop_pad_pct"), seen.get("min_rr")), (0.2, 0.75))
 
     def test_time_exit_at_24_bars(self):
         c = 14400000
