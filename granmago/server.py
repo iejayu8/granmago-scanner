@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.15"
+VERSION = "1.8.16"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -75,14 +75,19 @@ FIXED_BEHAVIOUR = {
     "strategy": "granmago",
     "granmagoVariant": "a",
     "granmagoMaxAdds": 0,
-    "granmagoMomentumExit": True,
     "granmagoMaxHoldBars": 24,  # 1.8.5: was 15 (weekly optimisation 23/11/2026)
     "granmagoBreakevenR": 0.0,
-    "granmagoMinRr": 1.0,  # 1.8.15: was 0.0 (walk-forward 2024–2026, 21/12/2026: minRR 1.0)
     "granmagoStopPadPct": 0.2,  # 1.8.5: was 0.3
     "granmagoStyle": "sweep",
     "granmagoSetups": "both",
 }
+# 1.8.16: add-on options granmago_min_rr, granmago_max_stop_pct, granmago_momentum_exit.
+# Xavi chose minRR 0.75 after a 3-year validation (+131 % vs +111 % with 1.0, DD 7,6 % vs 8,6 %).
+DEFAULT_MIN_RR = 0.75
+MIN_RR_RANGE = (0.0, 3.0)
+DEFAULT_MAX_STOP_PCT = 0.06
+MAX_STOP_PCT_RANGE = (0.01, 0.15)
+DEFAULT_MOMENTUM_EXIT = True
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 STATE_FILE = DATA_DIR / "state.json"
 PORT = int(os.environ.get("PORT", "8787"))
@@ -339,6 +344,54 @@ def _apply_runtime_options(settings):
         settings["pairs"] = parse_pairs(settings.get("pairs"), LIQUID_PAIRS)
     for key, value in FIXED_BEHAVIOUR.items():
         settings[key] = value
+    # 1.8.16: minRR, max stop and momentum exit are add-on options again.
+    settings["granmagoMinRr"] = _option_range(
+        "GRANMAGO_MIN_RR", settings.get("granmagoMinRr"), DEFAULT_MIN_RR, MIN_RR_RANGE)
+    settings["granmagoMaxStopPct"] = _option_range(
+        "GRANMAGO_MAX_STOP_PCT", settings.get("granmagoMaxStopPct"), DEFAULT_MAX_STOP_PCT, MAX_STOP_PCT_RANGE)
+    if _env_set("GRANMAGO_MOMENTUM_EXIT"):
+        settings["granmagoMomentumExit"] = _option_bool_logged(
+            "GRANMAGO_MOMENTUM_EXIT", os.environ.get("GRANMAGO_MOMENTUM_EXIT"), DEFAULT_MOMENTUM_EXIT)
+    else:
+        settings["granmagoMomentumExit"] = _as_bool(settings.get("granmagoMomentumExit"), DEFAULT_MOMENTUM_EXIT)
+
+
+def _option_range(env_name, saved, default, bounds):
+    """1.8.16: add-on option when exported, else the saved value, else the default.
+
+    A number outside the range is clamped to it; a value that is not a finite
+    number (or a bool) falls back to the default. Both cases are logged.
+    """
+    low, high = bounds
+    if _env_set(env_name):
+        raw, source = os.environ.get(env_name), env_name
+    elif saved is not None:
+        raw, source = saved, "estado guardado"
+    else:
+        return float(default)
+    if isinstance(raw, bool):
+        num = None
+    else:
+        try:
+            num = float(raw)
+        except (TypeError, ValueError):
+            num = None
+    if num is None or num != num or num in (float("inf"), float("-inf")):
+        log.warning("%s=%r no es un número; se usa %s", source, raw, default)
+        return float(default)
+    if num < low or num > high:
+        clamped = min(high, max(low, num))
+        log.warning("%s=%s fuera de [%s, %s]; se usa %s", source, num, low, high, clamped)
+        return float(clamped)
+    return num
+
+
+def _option_bool_logged(env_name, raw, default):
+    text = str(raw).strip().lower()
+    if isinstance(raw, bool) or text in ("1", "true", "yes", "on", "0", "false", "no", "off"):
+        return _as_bool(raw, default)
+    log.warning("%s=%r no es true/false; se usa %s", env_name, raw, default)
+    return bool(default)
 
 
 def _option_bool(settings, env_name, key, default):
@@ -516,7 +569,11 @@ def granmago_breakeven_r():
 
 
 def granmago_min_rr():
-    return _sane_float(_settings().get("granmagoMinRr", 0.0), 0.0)
+    return _sane_float(_settings().get("granmagoMinRr", DEFAULT_MIN_RR), DEFAULT_MIN_RR)
+
+
+def granmago_max_stop_pct():
+    return _sane_float(_settings().get("granmagoMaxStopPct", DEFAULT_MAX_STOP_PCT), DEFAULT_MAX_STOP_PCT)
 
 
 def granmago_stop_pad_pct():
@@ -902,6 +959,9 @@ def default_state():
             "slippagePctPerSide": 0.02,
             "pairs": list(LIQUID_PAIRS),
             **FIXED_BEHAVIOUR,
+            "granmagoMomentumExit": DEFAULT_MOMENTUM_EXIT,
+            "granmagoMinRr": DEFAULT_MIN_RR,
+            "granmagoMaxStopPct": DEFAULT_MAX_STOP_PCT,
         },
     }
     _apply_runtime_options(state["settings"])
@@ -2217,6 +2277,7 @@ def _attach_granmago(row, c4, c_d, c_w):
         closed_w,
         variant=granmago_variant(),
         min_rr=granmago_min_rr(),
+        max_stop_pct=granmago_max_stop_pct(),
         stop_pad_pct=granmago_stop_pad_pct(),
         style=granmago_style(),
         setups=granmago_setups(),

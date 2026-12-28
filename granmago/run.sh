@@ -30,10 +30,8 @@ obsolete=(
   strategy
   granmago_variant
   granmago_max_adds
-  granmago_momentum_exit
   granmago_max_hold_bars
   granmago_breakeven_r
-  granmago_min_rr
   granmago_stop_pad_pct
   granmago_style
   granmago_setups
@@ -82,6 +80,17 @@ if bashio::config.has_value 'fiscal_export_minutes'; then
 fi
 if bashio::config.has_value 'fiscal_export_timeout_seconds'; then
   export FISCAL_EXPORT_TIMEOUT_SECONDS="$(bashio::config 'fiscal_export_timeout_seconds')"
+fi
+# 1.8.16: strategy parameters configurable again. Missing keys are not exported,
+# so the server keeps its defaults (minRR 0.75, max stop 6 %, momentum exit on).
+if bashio::config.has_value 'granmago_min_rr'; then
+  export GRANMAGO_MIN_RR="$(bashio::config 'granmago_min_rr')"
+fi
+if bashio::config.has_value 'granmago_max_stop_pct'; then
+  export GRANMAGO_MAX_STOP_PCT="$(bashio::config 'granmago_max_stop_pct')"
+fi
+if bashio::config.has_value 'granmago_momentum_exit'; then
+  export GRANMAGO_MOMENTUM_EXIT="$(bashio::config 'granmago_momentum_exit')"
 fi
 if bashio::config.exists 'pairs'; then
   export PAIRS="$(bashio::config 'pairs')"

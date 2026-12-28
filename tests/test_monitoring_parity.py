@@ -62,8 +62,8 @@ MONITORING_150 = {
 }
 # 1.8.5 (weekly optimisation 23/11/2026, approved by Xavi): hold 24 bars and
 # stop pad 0.2 %. Everything else stays as in 1.5.0.
-# 1.8.15: minRR 1.0 (walk-forward 2024–2026, 21/12/2026).
-MONITORING_185 = dict(MONITORING_150, granmagoMaxHoldBars=24, granmagoStopPadPct=0.2, granmagoMinRr=1.0)
+# 1.8.16: minRR is the add-on option granmago_min_rr (default 0.75); the old env vars are options again.
+MONITORING_185 = dict(MONITORING_150, granmagoMaxHoldBars=24, granmagoStopPadPct=0.2, granmagoMinRr=0.75)
 
 HOSTILE_ENV = {
     "STRATEGY": "scanner",
@@ -71,10 +71,8 @@ HOSTILE_ENV = {
     "GRANMAGO_STYLE": "strict",
     "GRANMAGO_SETUPS": "pullback",
     "GRANMAGO_MAX_ADDS": "2",
-    "GRANMAGO_MOMENTUM_EXIT": "false",
     "GRANMAGO_MAX_HOLD_BARS": "3",
     "GRANMAGO_STOP_PAD_PCT": "2",
-    "GRANMAGO_MIN_RR": "1.5",
     "GRANMAGO_BREAKEVEN_R": "1",
     "TRAILING_ENABLED": "true",
     "TRAILING_ACTIVATION_PCT": "2.5",

@@ -38,6 +38,15 @@ configuration:
   kill_switch:
     name: Kill switch
     description: Activado, el bot no abre posiciones nuevas. Las abiertas mantienen su SL/TP. Para cerrarlas también usa POST /api/kill_switch con closeAll.
+  granmago_min_rr:
+    name: minRR
+    description: Relación mínima beneficio/riesgo de una entrada. Las señales por debajo se descartan. De 0 a 3. El defecto es 0,75. Se aplica al reiniciar el complemento.
+  granmago_max_stop_pct:
+    name: Stop máximo (fracción del precio)
+    description: Distancia máxima del stop respecto al precio de entrada, como fracción (0,06 = 6 %). Las señales con un stop más lejano se descartan. De 0,01 a 0,15. El defecto es 0,06. Se aplica al reiniciar el complemento.
+  granmago_momentum_exit:
+    name: Salida por agotamiento (momentum)
+    description: Activada, cierra la posición cuando el momentum se agota. El defecto es activada. Se aplica al reiniciar el complemento.
   fiscal_export_dir:
     name: Carpeta de exportación fiscal
     description: Dónde se copia el diario fiscal (sqlite consistente + CSV + manifest.json). Siempre se genera primero en local (/share/granmago-fiscal, o /data/granmago-fiscal-staging si /share no se puede escribir) y después se copian los ficheros ya hechos al destino. El defecto es /share/granmago-fiscal. Para el NAS usa una carpeta ya creada en él, por ejemplo /share/nas_ugreen/granmago-fiscal; si no existe (NAS desmontado) solo se avisa, sin crearla en local. Nunca se exportan claves ni tokens.
