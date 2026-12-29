@@ -595,6 +595,9 @@ class GranmagoPaperTest(unittest.TestCase):
         server._maybe_open_replay()
         self.assertEqual(server.STATE["openPositions"], [])
 
+        # This short is about 7 % from its stop; the test is about the bracket,
+        # not the maximum stop (1.8.17: entry check follows granmago_max_stop_pct).
+        server.STATE["settings"]["granmagoMaxStopPct"] = 0.08
         server.STATE["lastScan"] = [self._scan_row(99.0, short, pair="ETH-USDT")]
         server._maybe_open_replay()
         self.assertEqual(len(server.STATE["openPositions"]), 1)
