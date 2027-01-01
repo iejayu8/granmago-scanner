@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.18
+
+Pasada de calidad del 01/01/2027.
+
+- **La señal Gran Mago caduca al cerrar la siguiente vela de confirmación.** En paper y en demo, la apertura solo comprobaba la antigüedad del escaneo (180 s). Un escaneo hecho justo antes de un cierre de 4H podía abrir una operación con la señal anterior después de ese cierre. Lo mismo ocurría si Blofin seguía sin publicar o confirmar la última vela 4H pasado el margen de 180 s y el escaneo volvía a ofrecer una señal anterior.
+  - Ahora no se abre ninguna entrada cuando han pasado 4 h desde el cierre de la señal (12 h en la variante B de investigación). Se comprueba antes y después de pedir el precio, y el descarte se registra como `senal_caducada` sin enviar órdenes ni marcar la señal como usada. Las posiciones abiertas y sus salidas no cambian.
+- Versión 1.8.18 porque 1.8.17 corresponde a la PR #39. Esta versión incluye también los cambios de 1.8.17.
+- Tests: `tests/test_qa_1818.py`.
+
 ## 1.8.17
 
 Pasada de calidad del 29/12/2026.

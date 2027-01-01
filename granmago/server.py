@@ -47,7 +47,7 @@ PAIRS = list(DEFAULT_PAIRS)
 _PAIR_RE = re.compile(r"^[A-Z0-9]+-USDT$")
 MAX_CONFIGURED_PAIRS = 40
 
-VERSION = "1.8.17"
+VERSION = "1.8.18"
 
 # Walk-forward monitoring setup. The add-on pins these on every start.
 # Leftover options and a saved copy in state.json do not change them.
@@ -2663,6 +2663,22 @@ def _remember_signal(pair, side, confirm_ms, close_ms):
         STATE["usedSignals"] = _cap_used_signals(book)
 
 
+def _granmago_signal_expired(sig):
+    # 1.8.18: a signal is valid only until the next confirmation candle closes.
+    # The scan stays fresh for SCAN_MAX_AGE_SECONDS, which can extend past that
+    # boundary. Research signals without a close time keep their old behaviour.
+    close = _as_price(sig.get("closeMs"))
+    if close is None:
+        return False
+    period = _as_price(sig.get("confirmMs")) or granmago_strategy.H4_MS
+    return now_epoch() * 1000 >= close + period
+
+
+def _discard_expired_granmago(pair, sig):
+    add_log("No se abre %s: señal Gran Mago caducada, ya cerró la vela siguiente." % pair)
+    _signal_event(pair, sig.get("side"), sig.get("closeMs"), "descartada", "senal_caducada")
+
+
 def _outside_bracket(side, price, stop, target):
     """True when a fill would already be through the stop or the target.
 
@@ -3461,6 +3477,10 @@ def maybe_open():
                 side, _ = _qualifying_side(row, entry_threshold())
                 if side is None:
                     continue
+        with LOCK:
+            if mode == "granmago" and _granmago_signal_expired(sig):
+                _discard_expired_granmago(pair, sig)
+                continue
         was_degraded = pair_degraded(pair)
         quote = fetch_quote(pair)
         if was_degraded:
@@ -3476,6 +3496,10 @@ def maybe_open():
                     or strategy_mode() != mode or len(_positions()) >= max_positions()
                     or STATE.get("killSwitch")):
                 break
+            # Recheck: the confirmation boundary may have passed while fetching the quote.
+            if mode == "granmago" and _granmago_signal_expired(sig):
+                _discard_expired_granmago(pair, sig)
+                continue
             reference = _as_price(row.get("price"))
             if (not valid_quote(quote, pair) or not quote.can_open
                     or not _fresh_timestamp(row.get("analyzedAtMs"), SCAN_MAX_AGE_SECONDS)
