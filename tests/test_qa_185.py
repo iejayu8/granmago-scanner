@@ -53,7 +53,7 @@ class Defaults185Test(unittest.TestCase):
         # 1.8.16: minRR, max stop and momentum exit are add-on options again; the rest stay fixed.
         found = set(re.findall(r"(?m)^  (granmago_[a-z_]+):", cfg))
         self.assertEqual(found, {"granmago_min_rr", "granmago_max_stop_pct", "granmago_momentum_exit"})
-        self.assertIn('version: "1.8.16"', cfg)
+        self.assertIn('version: "1.8.17"', cfg)
         run = (ADDON / "run.sh").read_text(encoding="utf-8")
         for key in ("granmago_max_hold_bars", "granmago_stop_pad_pct"):
             self.assertIn("  %s\n" % key, run)  # obsolete list: removed, never exported

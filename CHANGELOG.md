@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.17
+
+Pasada de calidad del 29/12/2026.
+
+- **Stop máximo configurable también al abrir la operación:** en paper y en demo, la comprobación del precio de entrada (con slippage) seguía usando el 8 % fijo. Ahora usa granmago_max_stop_pct (por defecto 6 %, rango 1–15 %), igual que la generación de señales. Con el valor por defecto ya no se abre una operación cuyo stop supere el 6 %, y con un límite superior al 8 % se aceptan las señales permitidas por esa opción. El motivo de descarte indica el límite aplicado (por ejemplo sl_mayor_6pct). Las posiciones ya abiertas conservan su stop.
+- Un entero enorme guardado en granmagoMinRr o granmagoMaxStopPct usa el valor por defecto con un aviso, en vez de impedir el arranque.
+- README actualizado con las tres opciones configurables de 1.8.16.
+- Tests: tests/test_qa_1817.py.
+
+
 ## 1.8.16
 
 Pedido por Xavi: «pasa estos parametros a la configuracion. No quiero tener que hacer mas actualizaciones de codigo para cambio de parametros.»
