@@ -6,8 +6,18 @@ Pasada de calidad del 01/01/2027.
 
 - **La señal Gran Mago caduca al cerrar la siguiente vela de confirmación.** En paper y en demo, la apertura solo comprobaba la antigüedad del escaneo (180 s). Un escaneo hecho justo antes de un cierre de 4H podía abrir una operación con la señal anterior después de ese cierre. Lo mismo ocurría si Blofin seguía sin publicar o confirmar la última vela 4H pasado el margen de 180 s y el escaneo volvía a ofrecer una señal anterior.
   - Ahora no se abre ninguna entrada cuando han pasado 4 h desde el cierre de la señal (12 h en la variante B de investigación). Se comprueba antes y después de pedir el precio, y el descarte se registra como `senal_caducada` sin enviar órdenes ni marcar la señal como usada. Las posiciones abiertas y sus salidas no cambian.
-- Versión 1.8.18 porque 1.8.17 ya está reservada por la PR #39 (pendiente). Este cambio parte de main 1.8.16 y no incluye el de esa PR.
+- Versión 1.8.18 porque 1.8.17 corresponde a la PR #39. Esta versión incluye también los cambios de 1.8.17.
 - Tests: `tests/test_qa_1818.py`.
+
+## 1.8.17
+
+Pasada de calidad del 29/12/2026.
+
+- **Stop máximo configurable también al abrir la operación:** en paper y en demo, la comprobación del precio de entrada (con slippage) seguía usando el 8 % fijo. Ahora usa granmago_max_stop_pct (por defecto 6 %, rango 1–15 %), igual que la generación de señales. Con el valor por defecto ya no se abre una operación cuyo stop supere el 6 %, y con un límite superior al 8 % se aceptan las señales permitidas por esa opción. El motivo de descarte indica el límite aplicado (por ejemplo sl_mayor_6pct). Las posiciones ya abiertas conservan su stop.
+- Un entero enorme guardado en granmagoMinRr o granmagoMaxStopPct usa el valor por defecto con un aviso, en vez de impedir el arranque.
+- README actualizado con las tres opciones configurables de 1.8.16.
+- Tests: tests/test_qa_1817.py.
+
 
 ## 1.8.16
 

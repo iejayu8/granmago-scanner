@@ -374,7 +374,7 @@ def _option_range(env_name, saved, default, bounds):
     else:
         try:
             num = float(raw)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             num = None
     if num is None or num != num or num in (float("inf"), float("-inf")):
         log.warning("%s=%r no es un número; se usa %s", source, raw, default)
@@ -2781,9 +2781,11 @@ def _granmago_plan_checks(sig, *, quote=None):
     if entry is None or _outside_bracket(side, entry, stop, target):
         return _reject("fuera_de_stop_objetivo_slippage")
     dist = abs(entry - stop)
-    if dist > entry * 0.08:
+    # 1.8.17: same limit as signal generation (granmago_max_stop_pct), paper and demo.
+    max_stop = granmago_max_stop_pct()
+    if dist > entry * max_stop:
         add_log("SL demasiado amplio en %s" % pair)
-        return _reject("sl_mayor_8pct")
+        return _reject("sl_mayor_%gpct" % (max_stop * 100))
     adds = granmago_max_adds()
     legs = 1 + adds
     risk_pct = float(STATE["settings"]["riskPct"]) / 100.0
